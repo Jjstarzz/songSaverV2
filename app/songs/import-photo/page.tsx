@@ -15,6 +15,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { toast } from '@/components/ui/Toaster'
 import { parseLyrics, normaliseLyrics } from '@/lib/parseLyrics'
 import { resizeImage } from '@/lib/resizeImage'
+import { DuplicateHint } from '@/components/songs/DuplicateHint'
 
 const LANG_OPTIONS = Object.entries(LANGUAGE_NAMES).map(([value, label]) => ({ value, label }))
 
@@ -224,6 +225,7 @@ export default function ImportPhotoPage() {
                   placeholder="Amazing Grace"
                   className="w-full bg-white/[0.06] border border-[var(--border)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--fg)] placeholder-[var(--fg-subtle)] focus:outline-none focus:border-accent-500/60 focus:ring-1 focus:ring-accent-500/30"
                 />
+                <DuplicateHint title={title} />
               </div>
               <div>
                 <label className="block text-xs text-[var(--fg-muted)] mb-1.5 font-medium">Artist / Band</label>
