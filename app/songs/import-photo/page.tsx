@@ -17,7 +17,11 @@ import { parseLyrics, normaliseLyrics } from '@/lib/parseLyrics'
 import { resizeImage } from '@/lib/resizeImage'
 
 const LANG_OPTIONS = Object.entries(LANGUAGE_NAMES).map(([value, label]) => ({ value, label }))
+const PRESET_TAGS = ['Praise', 'Worship', 'Fast', 'Slow', 'Thanksgiving', 'Easter', 'Christmas', 'Advent', 'Communion', 'Offering', 'Opening', 'Closing']
+const TIME_SIGS = ['4/4', '3/4', '6/8', '2/4', '12/8']
 
+// Shared styling for the review-step inputs
+const fieldClass = 'w-full bg-white/[0.06] border border-[var(--border)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--fg)] placeholder-[var(--fg-subtle)] focus:outline-none focus:border-accent-500/60 focus:ring-1 focus:ring-accent-500/30'
 
 type Step = 'pick' | 'processing' | 'review'
 
@@ -37,6 +41,14 @@ export default function ImportPhotoPage() {
   const [lyrics, setLyrics] = useState('')
   const [language, setLanguage] = useState('en')
   const [verseviewNumber, setVerseviewNumber] = useState('')
+  const [defaultKey, setDefaultKey] = useState('')
+  const [mode, setMode] = useState<'' | 'major' | 'minor'>('')
+  const [bpm, setBpm] = useState('')
+  const [timeSignature, setTimeSignature] = useState('4/4')
+  const [tags, setTags] = useState<string[]>([])
+
+  const toggleTag = (tag: string) =>
+    setTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]))
 
   const processImage = useCallback(async (file: File) => {
     const preview = URL.createObjectURL(file)
@@ -81,6 +93,9 @@ export default function ImportPhotoPage() {
     if (!user) return
     if (!title.trim()) { toast.error('Title is required'); return }
 
+    const bpmValue = bpm ? parseInt(bpm, 10) : null
+    const validBpm = bpmValue !== null && Number.isFinite(bpmValue) && bpmValue > 0 && bpmValue < 400 ? bpmValue : null
+
     setSaving(true)
     const { data, error } = await supabase
       .from('songs')
@@ -88,6 +103,11 @@ export default function ImportPhotoPage() {
         title: title.trim(),
         artist: artist.trim() || null,
         verseview_number: verseviewNumber ? parseInt(verseviewNumber, 10) : null,
+        default_key: defaultKey || null,
+        mode: (mode || null) as 'major' | 'minor' | null,
+        bpm: validBpm,
+        time_signature: timeSignature || null,
+        tags,
         created_by: user.id,
       })
       .select()
@@ -256,6 +276,79 @@ export default function ImportPhotoPage() {
                     <option key={l.value} value={l.value}>{l.label}</option>
                   ))}
                 </select>
+              </div>
+            </div>
+
+            <div className="glass-card p-4 space-y-4">
+              <p className="section-label">Musical details</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-[var(--fg-muted)] mb-1.5 font-medium">Key</label>
+                  <select value={defaultKey} onChange={(e) => setDefaultKey(e.target.value)} className={fieldClass}>
+                    <option value="">— Select key —</option>
+                    {MUSICAL_KEYS.map((k) => (<option key={k} value={k}>{k}</option>))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-[var(--fg-muted)] mb-1.5 font-medium">Time signature</label>
+                  <select value={timeSignature} onChange={(e) => setTimeSignature(e.target.value)} className={fieldClass}>
+                    {TIME_SIGS.map((t) => (<option key={t} value={t}>{t}</option>))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-[var(--fg-muted)] mb-1.5 font-medium">Tempo (BPM)</label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={40}
+                    max={300}
+                    value={bpm}
+                    onChange={(e) => setBpm(e.target.value)}
+                    placeholder="120"
+                    className={fieldClass}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-[var(--fg-muted)] mb-1.5 font-medium">Mode</label>
+                  <div className="flex gap-1.5">
+                    {([['', 'Not set'], ['major', 'Major'], ['minor', 'Minor']] as const).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setMode(val)}
+                        aria-pressed={mode === val}
+                        className={`flex-1 min-h-[42px] rounded-xl text-xs font-medium border transition-colors ${
+                          mode === val
+                            ? 'bg-accent-600 border-accent-500 text-white'
+                            : 'bg-white/[0.04] border-white/10 text-white/50 hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="glass-card p-4 space-y-3">
+              <p className="section-label">Tags</p>
+              <div className="flex gap-2 flex-wrap">
+                {PRESET_TAGS.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => toggleTag(tag)}
+                    aria-pressed={tags.includes(tag)}
+                    className={`min-h-[36px] px-3 rounded-full text-sm font-medium border transition-colors ${
+                      tags.includes(tag)
+                        ? 'bg-accent-600 border-accent-500 text-white'
+                        : 'bg-white/[0.06] border-white/10 text-white/60 hover:bg-white/[0.10]'
+                    }`}
+                  >
+                    {tag}
+                  </button>
+                ))}
               </div>
             </div>
 
