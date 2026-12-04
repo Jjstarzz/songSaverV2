@@ -70,6 +70,10 @@ export default function ImportPhotoPage() {
       setArtist(data.artist ?? '')
       setLyrics(data.lyrics ?? '')
       setVerseviewNumber(data.verseview_number ? String(data.verseview_number) : '')
+      setDefaultKey(data.key ?? '')
+      setMode(data.mode === 'major' || data.mode === 'minor' ? data.mode : '')
+      setBpm(data.bpm ? String(data.bpm) : '')
+      if (data.time_signature) setTimeSignature(data.time_signature)
       setStep('review')
     } catch (err: any) {
       toast.error(err.message ?? 'Failed to process image')
