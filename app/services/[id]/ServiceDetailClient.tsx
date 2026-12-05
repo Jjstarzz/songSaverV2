@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Pencil, Trash2, Globe, Lock, FileDown, Link2, Headphones, CloudDownload, LayoutTemplate } from 'lucide-react'
+import { ArrowLeft, Pencil, Trash2, Globe, Lock, FileDown, Link2, Headphones, CloudDownload, LayoutTemplate, Copy } from 'lucide-react'
 import { BackHeader } from '@/components/layout/PageHeader'
 import { Button, buttonVariants } from '@/components/ui/Button'
 import { Menu } from '@/components/ui/Menu'
@@ -32,6 +32,7 @@ export function ServiceDetailClient({ id }: Props) {
   const { service, loading, refetch } = useService(id)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
   const copyPublicLink = async () => {
     const url = `${window.location.origin}/services/${id}/view`
     try {
@@ -68,6 +69,64 @@ export function ServiceDetailClient({ id }: Props) {
     if (error) { toast.error('Failed to delete service'); setDeleting(false); return }
     toast.success('Service deleted')
     router.push('/services')
+  }
+
+  const duplicateService = async () => {
+    if (!service || !user || duplicating) return
+    setDuplicating(true)
+
+    // Default the copy to a week on — the usual weekly cadence; the user can
+    // adjust the date on the new draft. Parsed at local midnight to avoid any
+    // timezone roll-over on the date string.
+    const d = new Date(service.date + 'T00:00:00')
+    d.setDate(d.getDate() + 7)
+    const newDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+    const { data: created, error } = await supabase
+      .from('services')
+      .insert({
+        date: newDate,
+        type: service.type,
+        theme: service.theme,
+        notes: service.notes,
+        status: 'draft',
+        is_public: false,
+        team_id: service.team_id ?? null,
+        created_by: user.id,
+      })
+      .select('id')
+      .single()
+
+    if (error || !created) { toast.error('Could not duplicate service'); setDuplicating(false); return }
+
+    const rows = (service.service_songs ?? []) as any[]
+    if (rows.length > 0) {
+      const copies = rows
+        .slice()
+        .sort((a, b) => a.order_index - b.order_index)
+        .map((ss, i) => {
+          const row: Record<string, any> = {
+            service_id: created.id,
+            song_id: ss.song_id,
+            order_index: i,
+            key_override: ss.key_override ?? null,
+          }
+          // Carry over the richer per-song assignments where those columns exist
+          if ('arrangement_id' in ss) row.arrangement_id = ss.arrangement_id ?? null
+          if ('singer_id' in ss) row.singer_id = ss.singer_id ?? null
+          if ('slot_label' in ss) row.slot_label = ss.slot_label ?? null
+          return row
+        })
+      const { error: songsError } = await supabase.from('service_songs').insert(copies)
+      if (songsError) {
+        toast.error('Service copied, but some songs didn’t carry over')
+        router.push(`/services/${created.id}`)
+        return
+      }
+    }
+
+    toast.success('Service duplicated — check the date and details')
+    router.push(`/services/${created.id}`)
   }
 
   const back = (
@@ -139,6 +198,7 @@ export function ServiceDetailClient({ id }: Props) {
                 { label: 'Save as template', icon: LayoutTemplate, onSelect: () => setTemplateOpen(true), hidden: setlistItems.length === 0 },
                 { label: 'Copy public link', icon: Link2, onSelect: copyPublicLink, hidden: !service.is_public },
                 { label: 'Print / PDF', icon: FileDown, href: `/services/${id}/print` },
+                { label: duplicating ? 'Duplicating…' : 'Duplicate', icon: Copy, onSelect: duplicateService, hidden: !canEdit },
                 { label: 'Edit service', icon: Pencil, href: `/services/${id}/edit`, hidden: !canEdit },
                 { label: service.is_public ? 'Make private' : 'Make public', icon: service.is_public ? Lock : Globe, onSelect: toggleVisibility, hidden: !canEdit },
                 { label: 'Delete service', icon: Trash2, onSelect: () => setDeleteOpen(true), destructive: true, hidden: !canDelete },
