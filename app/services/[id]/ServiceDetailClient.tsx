@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Pencil, Trash2, Globe, Lock, FileDown, Link2, Headphones, CloudDownload, LayoutTemplate, Copy } from 'lucide-react'
+import { ArrowLeft, Pencil, Trash2, Globe, Lock, FileDown, Link2, Headphones, CloudDownload, LayoutTemplate, Copy, Radio } from 'lucide-react'
 import { BackHeader } from '@/components/layout/PageHeader'
 import { Button, buttonVariants } from '@/components/ui/Button'
 import { Menu } from '@/components/ui/Menu'
@@ -18,6 +18,7 @@ import { useSupabase } from '@/hooks/useSupabase'
 import { toast } from '@/components/ui/Toaster'
 import { SERVICE_TYPES, SERVICE_STATUSES } from '@/types/database'
 import { PresentButton } from '@/components/presentation/PresentButton'
+import { servicePresentCode, broadcastSetChanged } from '@/lib/presentationProtocol'
 import { ServiceTeam, ServiceFeedbackSection } from '@/components/services/ServiceExtras'
 import { OfflinePackStatus, SaveTemplateModal, useOfflinePack } from '@/components/services/ServiceTools'
 import { formatDate, todayLocal, goBack } from '@/lib/utils'
@@ -29,7 +30,13 @@ export function ServiceDetailClient({ id }: Props) {
   const router = useRouter()
   const supabase = useSupabase()
   const { user } = useAuth()
-  const { service, loading, live, refetch } = useService(id)
+  const { service, loading, refetch } = useService(id)
+
+  // After any setlist edit, refetch locally and tell Live Set viewers to refetch.
+  const handleSetlistUpdate = () => {
+    refetch()
+    broadcastSetChanged(supabase, id)
+  }
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [duplicating, setDuplicating] = useState(false)
@@ -184,7 +191,12 @@ export function ServiceDetailClient({ id }: Props) {
         action={
           <>
             {servicePlaylist.length > 0 && (
-              <PresentButton title="" lyricsText="" playlist={servicePlaylist} label="Present" />
+              <PresentButton title="" lyricsText="" playlist={servicePlaylist} label="Present" sessionCode={servicePresentCode(id)} />
+            )}
+            {setlistItems.length > 0 && (
+              <Link href={`/services/${id}/live`} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+                <Radio aria-hidden className="w-4 h-4" /> Live Set
+              </Link>
             )}
             {setlistItems.length > 0 && (
               <Link href={`/services/${id}/rehearse`} className={buttonVariants({ variant: 'secondary', size: 'sm' }) + ' hidden sm:inline-flex'}>
@@ -236,15 +248,6 @@ export function ServiceDetailClient({ id }: Props) {
                 {service.is_public ? 'Public' : 'Private'}
               </dd>
             </div>
-            {live && (
-              <div className="flex gap-1.5 items-center" title="Changes from others appear here instantly">
-                <dt className="sr-only">Sync</dt>
-                <dd className="inline-flex items-center gap-1 text-[var(--fg-muted)]">
-                  <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-[var(--success)] animate-pulse" />
-                  Live
-                </dd>
-              </div>
-            )}
           </dl>
           {service.notes && (
             <p className="text-sm text-[var(--fg-muted)] whitespace-pre-wrap pt-1">{service.notes}</p>
@@ -255,7 +258,7 @@ export function ServiceDetailClient({ id }: Props) {
         <SetlistManager
           serviceId={id}
           items={setlistItems}
-          onUpdate={refetch}
+          onUpdate={handleSetlistUpdate}
           readOnly={!canEdit}
         />
 
