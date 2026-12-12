@@ -143,20 +143,17 @@ export function LiveSetClient({ id }: { id: string }) {
     <div className="min-h-dvh flex flex-col bg-[var(--bg)]">
       <header className="sticky-header-bg sticky top-0 z-30 border-b border-[var(--border)]">
         <div className="flex items-center gap-2 px-3 h-14 max-w-3xl mx-auto">
-          <button type="button" onClick={close} aria-label="Back to service" className="w-11 h-11 flex items-center justify-center rounded-xl text-[var(--fg-muted)] hover:bg-[var(--bg-hover)]">
+          <button type="button" onClick={close} aria-label="Back to service" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl text-[var(--fg-muted)] hover:bg-[var(--bg-hover)]">
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div className="flex-1 min-w-0">
             <p className="text-xs text-[var(--fg-subtle)] truncate">Live Set · {service.theme || SERVICE_TYPES[service.type]}</p>
-            <h1 className="text-[15px] font-semibold text-[var(--fg)] inline-flex items-center gap-1.5">
-              <Radio aria-hidden className={cn('w-4 h-4', connected && hasLeader && !blank ? 'text-[var(--success)]' : 'text-[var(--fg-subtle)]')} />
-              <span className="inline-flex items-center gap-1.5">
-                {connected && hasLeader && !blank && <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-[var(--success)] animate-pulse" />}
-                {followingLabel}
-              </span>
+            <h1 className="flex items-center gap-1.5 min-w-0 text-[15px] font-semibold text-[var(--fg)]">
+              <Radio aria-hidden className={cn('w-4 h-4 shrink-0', connected && hasLeader && !blank ? 'text-[var(--success)]' : 'text-[var(--fg-subtle)]')} />
+              {connected && hasLeader && !blank && <span aria-hidden className="w-1.5 h-1.5 shrink-0 rounded-full bg-[var(--success)] animate-pulse" />}
+              <span className="truncate">{followingLabel}</span>
             </h1>
           </div>
-          <ReadingControls />
         </div>
         {/* Jump to a song */}
         <nav aria-label="Songs in this setlist" className="max-w-3xl mx-auto px-3 pb-2 flex gap-1.5 overflow-x-auto no-scrollbar">
@@ -177,7 +174,10 @@ export function LiveSetClient({ id }: { id: string }) {
         </nav>
       </header>
 
-      <main className="flex-1 w-full max-w-3xl mx-auto px-4 pt-5 pb-32 space-y-4">
+      <main className="flex-1 w-full max-w-3xl mx-auto px-4 pt-4 pb-32 space-y-4">
+        <div className="flex justify-end">
+          <ReadingControls />
+        </div>
         {rows.map((r, i) => {
           const song = r.songs
           const isActive = r.id === activeRowId

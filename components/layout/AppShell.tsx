@@ -31,7 +31,7 @@ const SECONDARY: NavItem[] = [
 
 /** Full-screen pages that bring their own chrome (projector, stage, public view, print) */
 function isChromeless(pathname: string) {
-  return pathname === '/present' || pathname === '/stage' || /^\/services\/[^/]+\/(view|print|rehearse)$/.test(pathname)
+  return pathname === '/present' || pathname === '/stage' || /^\/services\/[^/]+\/(view|print|rehearse|live)$/.test(pathname)
 }
 
 function isActive(pathname: string, href: string) {
