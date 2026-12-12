@@ -4,11 +4,12 @@ import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
-  ArrowLeft, Pencil, Trash2, ExternalLink, Youtube, Music, ChevronLeft, ChevronRight, CalendarDays,
+  ArrowLeft, Pencil, Trash2, ExternalLink, Youtube, Music, ChevronLeft, ChevronRight, CalendarDays, CalendarPlus,
 } from 'lucide-react'
 import { BackHeader } from '@/components/layout/PageHeader'
 import { Button, buttonVariants } from '@/components/ui/Button'
 import { LyricsViewer } from '@/components/songs/LyricsViewer'
+import { AddToServiceModal } from '@/components/songs/AddToServiceModal'
 import { KeySuggester } from '@/components/songs/KeySuggester'
 import { SongTransitions } from '@/components/songs/SongTransitions'
 import { SongArrangements, SongSingerKeys, SongFeedback } from '@/components/songs/SongExtras'
@@ -65,6 +66,7 @@ export function SongDetailClient({ id }: Props) {
   const { track } = useRecentlyViewed()
   const { userKey, setKey: setUserKey } = useUserSongKey(id)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [addToServiceOpen, setAddToServiceOpen] = useState(false)
   const [keyPickerOpen, setKeyPickerOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [serviceHistory, setServiceHistory] = useState<{ service_id: string; date: string; theme: string | null; type: string }[]>([])
@@ -163,6 +165,7 @@ export function SongDetailClient({ id }: Props) {
             )}
             <Menu
               items={[
+                { label: 'Add to service', icon: CalendarPlus, onSelect: () => setAddToServiceOpen(true), hidden: !user },
                 { label: 'Edit song', icon: Pencil, href: `/songs/${id}/edit`, hidden: !canEdit },
                 { label: 'Delete song', icon: Trash2, onSelect: () => setDeleteOpen(true), destructive: true, hidden: !canEdit },
               ]}
@@ -337,6 +340,13 @@ export function SongDetailClient({ id }: Props) {
         description={`"${song.title}" and all its lyrics will be permanently deleted. It will also be removed from any setlists.`}
         confirmLabel="Delete song"
         loading={deleting}
+      />
+
+      <AddToServiceModal
+        open={addToServiceOpen}
+        onClose={() => setAddToServiceOpen(false)}
+        songId={id}
+        songTitle={song.title}
       />
     </>
   )
