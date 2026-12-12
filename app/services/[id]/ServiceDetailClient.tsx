@@ -29,7 +29,7 @@ export function ServiceDetailClient({ id }: Props) {
   const router = useRouter()
   const supabase = useSupabase()
   const { user } = useAuth()
-  const { service, loading, refetch } = useService(id)
+  const { service, loading, live, refetch } = useService(id)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [duplicating, setDuplicating] = useState(false)
@@ -236,6 +236,15 @@ export function ServiceDetailClient({ id }: Props) {
                 {service.is_public ? 'Public' : 'Private'}
               </dd>
             </div>
+            {live && (
+              <div className="flex gap-1.5 items-center" title="Changes from others appear here instantly">
+                <dt className="sr-only">Sync</dt>
+                <dd className="inline-flex items-center gap-1 text-[var(--fg-muted)]">
+                  <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-[var(--success)] animate-pulse" />
+                  Live
+                </dd>
+              </div>
+            )}
           </dl>
           {service.notes && (
             <p className="text-sm text-[var(--fg-muted)] whitespace-pre-wrap pt-1">{service.notes}</p>
