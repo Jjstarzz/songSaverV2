@@ -34,6 +34,12 @@ interface Props {
   defaultOpen?: boolean
   /** Called when the controller is closed */
   onClose?: () => void
+  /**
+   * Fixed presentation channel code (e.g. derived from a service id) instead of
+   * a random per-browser code. Lets a service's Live Set view join the same
+   * channel automatically.
+   */
+  sessionCode?: string
 }
 
 interface Slide {
@@ -41,7 +47,7 @@ interface Slide {
   content: string
 }
 
-export function PresentationController({ title, lyricsText, availableLyrics, playlist, defaultOpen = false, onClose }: Props) {
+export function PresentationController({ title, lyricsText, availableLyrics, playlist, defaultOpen = false, onClose, sessionCode: fixedCode }: Props) {
   const supabase = useSupabase()
   const [open, setOpenState] = useState(defaultOpen)
   const setOpen = (v: boolean) => { setOpenState(v); if (!v) onClose?.() }
@@ -158,7 +164,7 @@ export function PresentationController({ title, lyricsText, availableLyrics, pla
   useEffect(() => {
     if (!open) return
 
-    let sessionCode = sessionStorage.getItem('songsaver-present-code')
+    let sessionCode = fixedCode ?? sessionStorage.getItem('songsaver-present-code')
     if (!sessionCode) {
       sessionCode = Math.random().toString(36).slice(2, 8).toUpperCase()
       sessionStorage.setItem('songsaver-present-code', sessionCode)
