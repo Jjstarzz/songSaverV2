@@ -24,7 +24,7 @@ const PRIMARY: NavItem[] = [
 const SECONDARY: NavItem[] = [
   { href: '/insights', label: 'Song rotation', icon: BarChart3, description: 'Recently sung, on repeat, forgotten, duplicates' },
   { href: '/singers', label: 'Singers', icon: Users, description: 'Singers and their keys for each song' },
-  { href: '/tools', label: 'Tools', icon: Gauge, description: 'Key reference, tap tempo, metronome' },
+  { href: '/tools', label: 'Tools', icon: Gauge, description: 'Voice tuner, key reference, tap tempo, metronome' },
   { href: '/rehearsal', label: 'Metronome', icon: Drum, description: 'Keep time while you practise' },
   { href: '/settings', label: 'Settings', icon: Settings2, description: 'Account, appearance, team, data' },
 ]
