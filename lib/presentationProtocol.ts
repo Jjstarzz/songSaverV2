@@ -17,6 +17,8 @@ export const SLIDE_EVENT = 'slide'
 export const REQUEST_STATE_EVENT = 'request-state'
 /** controller/editor → Live Set viewers: the setlist changed, refetch it */
 export const SET_CHANGED_EVENT = 'set-changed'
+/** leader → Live Set viewers: a live announcement to show everyone */
+export const MESSAGE_EVENT = 'live-message'
 
 export const presentChannelName = (code: string) => `present-${code}`
 

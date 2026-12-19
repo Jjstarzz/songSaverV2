@@ -2,24 +2,31 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Radio } from 'lucide-react'
+import { ArrowLeft, Radio, Megaphone, Send, X, Pencil } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useService } from '@/hooks/useServices'
 import { useUserSongKeys } from '@/hooks/useUserSongKeys'
 import { useSupabase } from '@/hooks/useSupabase'
+import { useAuth } from '@/hooks/useAuth'
+import { useRole } from '@/hooks/useRole'
 import { ReadingControls } from '@/components/songs/LyricsViewer'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { toast } from '@/components/ui/Toaster'
 import { parseLyrics } from '@/lib/parseLyrics'
-import { formatKey, SERVICE_TYPES } from '@/types/database'
+import { formatKey, MUSICAL_KEYS, SERVICE_TYPES } from '@/types/database'
 import { cn, goBack } from '@/lib/utils'
 import {
   presentChannelName,
   servicePresentCode,
+  broadcastSetChanged,
   SLIDE_EVENT,
   SET_CHANGED_EVENT,
   REQUEST_STATE_EVENT,
+  MESSAGE_EVENT,
   type PresentState,
 } from '@/lib/presentationProtocol'
+
+interface LiveMessage { id: string; text: string }
 
 interface Row {
   id: string
@@ -50,8 +57,12 @@ const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
 export function LiveSetClient({ id }: { id: string }) {
   const router = useRouter()
   const supabase = useSupabase()
+  const { user } = useAuth()
+  const { isAdmin } = useRole()
   const { service, loading, refetch } = useService(id)
   const userKeys = useUserSongKeys()
+
+  const canEdit = (!!user && service?.created_by === user.id) || isAdmin
 
   const rows = useMemo(
     () => ((service?.service_songs ?? []) as unknown as Row[]).filter((r) => r.songs),
@@ -65,16 +76,26 @@ export function LiveSetClient({ id }: { id: string }) {
   const [blank, setBlank] = useState(false)
   const [hasLeader, setHasLeader] = useState(false)
 
+  // Leader tools / announcements
+  const [messages, setMessages] = useState<LiveMessage[]>([])
+  const [draft, setDraft] = useState('')
+  const [composerOpen, setComposerOpen] = useState(false)
+  const [editingKeyFor, setEditingKeyFor] = useState<string | null>(null)
+  const [savingKeyFor, setSavingKeyFor] = useState<string | null>(null)
+
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map())
+  const channelRef = useRef<RealtimeChannel | null>(null)
   const refetchRef = useRef(refetch)
   refetchRef.current = refetch
 
-  // Subscribe to the service's live channel: follow the leader + catch set edits.
+  // Subscribe to the service's live channel: follow the leader, catch set edits,
+  // and receive live announcements.
   useEffect(() => {
     if (!id) return
     let ch: RealtimeChannel
     try {
       ch = supabase.channel(presentChannelName(servicePresentCode(id)), { config: { broadcast: { ack: false } } })
+      channelRef.current = ch
       ch.on('broadcast', { event: SLIDE_EVENT }, ({ payload }: { payload: PresentState }) => {
         setHasLeader(true)
         setBlank(!!payload.blank)
@@ -83,6 +104,10 @@ export function LiveSetClient({ id }: { id: string }) {
       })
       ch.on('broadcast', { event: SET_CHANGED_EVENT }, () => {
         refetchRef.current({ silent: true })
+      })
+      ch.on('broadcast', { event: MESSAGE_EVENT }, ({ payload }: { payload: { text?: string } }) => {
+        const text = (payload?.text ?? '').toString().trim()
+        if (text) setMessages((prev) => [...prev, { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, text }].slice(-4))
       })
       ch.subscribe((status) => {
         setConnected(status === 'SUBSCRIBED')
@@ -93,8 +118,30 @@ export function LiveSetClient({ id }: { id: string }) {
     } catch {
       return
     }
-    return () => { supabase.removeChannel(ch) }
+    return () => { channelRef.current = null; supabase.removeChannel(ch) }
   }, [supabase, id])
+
+  // Leader: change a song's key for this service, then tell everyone to refetch.
+  const changeKey = async (rowId: string, keyOverride: string | null) => {
+    setSavingKeyFor(rowId)
+    setEditingKeyFor(null)
+    const { error } = await supabase.from('service_songs').update({ key_override: keyOverride }).eq('id', rowId)
+    setSavingKeyFor(null)
+    if (error) { toast.error('Could not change the key'); return }
+    await refetchRef.current({ silent: true })
+    broadcastSetChanged(supabase, id)
+  }
+
+  // Leader: post a live announcement to everyone viewing the Live Set.
+  const sendMessage = () => {
+    const text = draft.trim()
+    if (!text || !channelRef.current) return
+    channelRef.current.send({ type: 'broadcast', event: MESSAGE_EVENT, payload: { text } })
+    // Show it to the sender too (broadcast isn't echoed back to the sender).
+    setMessages((prev) => [...prev, { id: `self-${Date.now()}`, text }].slice(-4))
+    setDraft('')
+    setComposerOpen(false)
+  }
 
   // The row the leader is currently on (first title match).
   const activeRowId = useMemo(() => {
@@ -175,6 +222,41 @@ export function LiveSetClient({ id }: { id: string }) {
       </header>
 
       <main className="flex-1 w-full max-w-3xl mx-auto px-4 pt-4 pb-32 space-y-4">
+        {/* Live announcements — anyone sees them; the leader can post them */}
+        {(messages.length > 0 || canEdit) && (
+          <div className="space-y-2">
+            {messages.map((m) => (
+              <div key={m.id} className="flex items-start gap-2 rounded-xl border border-accent-500/40 bg-accent-500/[0.08] px-3 py-2">
+                <Megaphone aria-hidden className="w-4 h-4 text-accent-500 mt-0.5 shrink-0" />
+                <p className="flex-1 text-sm text-[var(--fg)] break-words">{m.text}</p>
+                <button type="button" onClick={() => setMessages((prev) => prev.filter((x) => x.id !== m.id))} aria-label="Dismiss message" className="shrink-0 text-[var(--fg-subtle)] hover:text-[var(--fg)]">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+            {canEdit && (composerOpen ? (
+              <div className="flex gap-2">
+                <input
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') sendMessage(); if (e.key === 'Escape') setComposerOpen(false) }}
+                  placeholder="Message everyone… (e.g. “Repeat the chorus”)"
+                  autoFocus
+                  maxLength={140}
+                  className="flex-1 min-w-0 bg-[var(--bg-input)] border border-[var(--border)] rounded-xl px-3 py-2.5 text-sm text-[var(--fg)] placeholder-[var(--fg-subtle)] focus:outline-none focus:border-accent-500/60"
+                />
+                <button type="button" onClick={sendMessage} disabled={!draft.trim()} aria-label="Send message" className="shrink-0 px-4 rounded-xl bg-accent-600 text-white font-semibold disabled:opacity-50 inline-flex items-center gap-1.5">
+                  <Send className="w-4 h-4" /> Send
+                </button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setComposerOpen(true)} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-dashed border-[var(--border-strong)] text-sm text-[var(--fg-muted)] hover:text-[var(--fg)]">
+                <Megaphone className="w-4 h-4" /> Post a message to everyone
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="flex justify-end">
           <ReadingControls />
         </div>
@@ -209,9 +291,43 @@ export function LiveSetClient({ id }: { id: string }) {
                       <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-[var(--success)] animate-pulse" /> Now
                     </span>
                   )}
-                  {key && <span className="chip chip-accent shrink-0">{formatKey(key, song.mode)}</span>}
+                  {canEdit ? (
+                    <button
+                      type="button"
+                      onClick={() => setEditingKeyFor(editingKeyFor === r.id ? null : r.id)}
+                      disabled={savingKeyFor === r.id}
+                      className="chip chip-accent shrink-0 inline-flex items-center gap-1 disabled:opacity-60"
+                    >
+                      {key ? formatKey(key, song.mode) : 'Set key'}
+                      <Pencil aria-hidden className="w-3 h-3 opacity-70" />
+                    </button>
+                  ) : (
+                    key && <span className="chip chip-accent shrink-0">{formatKey(key, song.mode)}</span>
+                  )}
                 </div>
               </div>
+
+              {canEdit && editingKeyFor === r.id && (
+                <div className="mb-3 -mt-1 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => changeKey(r.id, null)}
+                    className={cn('h-8 px-2.5 rounded-lg text-xs border', !r.key_override ? 'bg-accent-600 border-accent-600 text-white' : 'border-[var(--border)] text-[var(--fg-muted)]')}
+                  >
+                    Default
+                  </button>
+                  {MUSICAL_KEYS.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => changeKey(r.id, k)}
+                      className={cn('h-8 min-w-9 px-2 rounded-lg text-xs border', r.key_override === k ? 'bg-accent-600 border-accent-600 text-white' : 'border-[var(--border)] text-[var(--fg-muted)]')}
+                    >
+                      {k}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {sections.length > 0 ? (
                 <div className="space-y-3" style={{ fontSize: 'calc(1rem * var(--lyrics-scale, 1))' }}>
