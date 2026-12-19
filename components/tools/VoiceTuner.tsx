@@ -184,13 +184,13 @@ export function VoiceTuner() {
             aria-live="polite"
             className={cn(
               'text-6xl font-bold tabular-nums leading-none transition-colors',
-              !listening ? 'text-white/25' : inTune ? 'text-[var(--success)]' : 'text-white',
+              !listening ? 'text-[var(--fg-subtle)]' : inTune ? 'text-[var(--success)]' : 'text-[var(--fg)]',
             )}
           >
             {reading ? reading.note : '–'}
-            {reading && <span className="text-2xl align-top text-white/40 ml-0.5">{reading.octave}</span>}
+            {reading && <span className="text-2xl align-top text-[var(--fg-muted)] ml-0.5">{reading.octave}</span>}
           </div>
-          <p className="mt-1 text-xs text-white/40 tabular-nums h-4">
+          <p className="mt-1 text-xs text-[var(--fg-muted)] tabular-nums h-4">
             {reading ? `${reading.freq.toFixed(1)} Hz` : listening ? 'Listening…' : 'Tap start and sing or play a note'}
           </p>
         </div>
@@ -199,9 +199,9 @@ export function VoiceTuner() {
         <div className="mt-5">
           <div className="relative h-10">
             {/* track */}
-            <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 h-1.5 rounded-full bg-white/10" />
+            <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 h-1.5 rounded-full bg-[var(--border)]" />
             {/* centre target */}
-            <div className={cn('absolute top-1 bottom-1 left-1/2 -translate-x-1/2 w-0.5 rounded', inTune ? 'bg-[var(--success)]' : 'bg-white/30')} />
+            <div className={cn('absolute top-1 bottom-1 left-1/2 -translate-x-1/2 w-0.5 rounded', inTune ? 'bg-[var(--success)]' : 'bg-[var(--fg-subtle)]')} />
             {/* needle */}
             <div
               className={cn(
@@ -211,7 +211,7 @@ export function VoiceTuner() {
               style={{ left: `${needlePct}%` }}
             />
           </div>
-          <div className="flex justify-between text-[10px] uppercase tracking-widest text-white/30 mt-1">
+          <div className="flex justify-between text-[10px] uppercase tracking-widest text-[var(--fg-subtle)] mt-1">
             <span>Flat</span>
             <span className={cn('tabular-nums', inTune && 'text-[var(--success)]')}>
               {reading ? (inTune ? 'In tune' : `${reading.cents > 0 ? '+' : ''}${reading.cents}¢`) : '0¢'}
