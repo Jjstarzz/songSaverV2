@@ -3,7 +3,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { Play, Square, Plus, Minus } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { VoiceTuner } from '@/components/tools/VoiceTuner'
+import { KeyFinder } from '@/components/tools/KeyFinder'
 import { cn } from '@/lib/utils'
 
 // ── Music constants ──────────────────────────────────────────────────────────
@@ -212,12 +212,12 @@ export default function ToolsPage() {
 
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Tools" subtitle="Voice tuner, key reference, tap tempo and metronome" />
+      <PageHeader title="Tools" subtitle="Find your key, key reference, tap tempo and metronome" />
 
       <div className="px-4 space-y-4">
 
-        {/* ── Voice tuner ── */}
-        <VoiceTuner />
+        {/* ── Find your key (sing to detect the scale) ── */}
+        <KeyFinder />
 
         {/* ── Key picker ── */}
         <div className="glass-card p-4 space-y-3">
