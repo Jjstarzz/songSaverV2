@@ -45,6 +45,13 @@ function detectPitch(buf: Float32Array, sampleRate: number): number {
   for (let i = d; i < n; i++) if (c[i] > maxval) { maxval = c[i]; maxpos = i }
   let T0 = maxpos
   if (T0 <= 0) return -1
+
+  // Clarity = strength of the pitch peak vs the signal's own energy. Low clarity
+  // means breath, consonants or noise rather than a sung note — reject it so it
+  // never pollutes the key estimate.
+  const clarity = c[0] > 0 ? maxval / c[0] : 0
+  if (clarity < 0.85) return -1
+
   const x1 = c[T0 - 1] ?? 0, x2 = c[T0], x3 = c[T0 + 1] ?? 0
   const a = (x1 + x3 - 2 * x2) / 2, b = (x3 - x1) / 2
   if (a) T0 = T0 - b / (2 * a)
@@ -115,6 +122,8 @@ export function KeyFinder() {
   const sampleCountRef = useRef(0)
   const lastNoteAtRef = useRef(0)
   const lastCalcRef = useRef(0)
+  const prevPcRef = useRef(-1)
+  const runLenRef = useRef(0)
 
   const stop = useCallback(() => {
     if (rafRef.current != null) cancelAnimationFrame(rafRef.current)
@@ -131,6 +140,8 @@ export function KeyFinder() {
   const reset = useCallback(() => {
     histRef.current = new Array(12).fill(0)
     sampleCountRef.current = 0
+    prevPcRef.current = -1
+    runLenRef.current = 0
     setSamples(0)
     setBest(null)
     setAlt(null)
@@ -155,7 +166,8 @@ export function KeyFinder() {
       if (ctx.state === 'suspended') await ctx.resume()
       ctxRef.current = ctx
       const analyser = ctx.createAnalyser()
-      analyser.fftSize = 2048
+      // 4096 ≈ 93ms window: enough wave cycles to read low (male) voices clearly.
+      analyser.fftSize = 4096
       analyserRef.current = analyser
       ctx.createMediaStreamSource(stream).connect(analyser)
       bufRef.current = new Float32Array(analyser.fftSize)
@@ -170,15 +182,25 @@ export function KeyFinder() {
         if (freq > 0) {
           const midi = Math.round(12 * Math.log2(freq / 440) + 69)
           const pc = ((midi % 12) + 12) % 12
-          histRef.current[pc] += 1
-          sampleCountRef.current += 1
+          // Only count a note once it's been held steady for a few frames, so
+          // slides between notes and brief onsets don't skew the key estimate.
+          if (pc === prevPcRef.current) runLenRef.current += 1
+          else { prevPcRef.current = pc; runLenRef.current = 1 }
+          if (runLenRef.current >= 3) {
+            histRef.current[pc] += 1
+            sampleCountRef.current += 1
+          }
           if (now - lastNoteAtRef.current > 80) {
             lastNoteAtRef.current = now
             setCurrentNote(NOTE_NAMES[pc])
           }
-        } else if (now - lastNoteAtRef.current > 400) {
-          lastNoteAtRef.current = now
-          setCurrentNote(null)
+        } else {
+          prevPcRef.current = -1
+          runLenRef.current = 0
+          if (now - lastNoteAtRef.current > 400) {
+            lastNoteAtRef.current = now
+            setCurrentNote(null)
+          }
         }
         // Recompute the key estimate a few times a second from everything heard so far.
         if (now - lastCalcRef.current > 400 && sampleCountRef.current > 8) {
