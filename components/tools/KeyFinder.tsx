@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Mic, Square, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { ApplyKeyModal } from './ApplyKeyModal'
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11]
@@ -84,6 +85,18 @@ function findKey(hist: number[]): KeyGuess[] {
 const keyLabel = (g: KeyGuess) => `${NOTE_NAMES[g.root]} ${g.minor ? 'minor' : 'major'}`
 const scaleNotes = (g: KeyGuess) => (g.minor ? MINOR_STEPS : MAJOR_STEPS).map((s) => NOTE_NAMES[(g.root + s) % 12])
 
+// Diatonic triads built on each scale degree, with Nashville numbers.
+const MAJOR_QUAL = ['', 'm', 'm', '', '', 'm', '°']
+const MINOR_QUAL = ['m', '°', '', 'm', 'm', '', '']
+const MAJOR_NASH = ['1', '2m', '3m', '4', '5', '6m', '7°']
+const MINOR_NASH = ['1m', '2°', '3', '4m', '5m', '6', '7']
+const diatonicChords = (g: KeyGuess) => {
+  const notes = scaleNotes(g)
+  const quals = g.minor ? MINOR_QUAL : MAJOR_QUAL
+  const nash = g.minor ? MINOR_NASH : MAJOR_NASH
+  return notes.map((n, i) => ({ name: n + quals[i], nash: nash[i] }))
+}
+
 export function KeyFinder() {
   const [listening, setListening] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -91,6 +104,7 @@ export function KeyFinder() {
   const [best, setBest] = useState<KeyGuess | null>(null)
   const [alt, setAlt] = useState<KeyGuess | null>(null)
   const [samples, setSamples] = useState(0)
+  const [applyOpen, setApplyOpen] = useState(false)
 
   const ctxRef = useRef<AudioContext | null>(null)
   const analyserRef = useRef<AnalyserNode | null>(null)
@@ -219,6 +233,26 @@ export function KeyFinder() {
               </div>
               <p className="text-[11px] text-[var(--fg-subtle)] mt-1">{confLabel}</p>
             </div>
+
+            {/* Harmonies — the diatonic chords of this key, with Nashville numbers */}
+            <div className="mt-5 pt-4 border-t border-[var(--border)]">
+              <p className="section-label mb-2">Chords in this key</p>
+              <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+                {diatonicChords(best).map((ch) => (
+                  <div key={ch.nash} className="rounded-lg bg-[var(--bg-card)] border border-[var(--border)] py-1.5">
+                    <div className="text-sm font-semibold text-[var(--fg)] leading-tight">{ch.name}</div>
+                    <div className="text-[10px] text-[var(--fg-subtle)]">{ch.nash}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <button
+              onClick={() => setApplyOpen(true)}
+              className="mt-4 w-full py-3 rounded-xl text-sm font-semibold bg-[var(--accent-soft)] text-[var(--accent-fg)] border border-[var(--accent-border)] hover:brightness-105 transition"
+            >
+              Use this key for a song…
+            </button>
           </>
         ) : (
           <>
@@ -256,6 +290,15 @@ export function KeyFinder() {
       <p className="text-[11px] text-[var(--fg-subtle)] leading-relaxed">
         Sing a melody or run up and down a scale for a few seconds — the more you sing, the surer it gets. Audio never leaves your device.
       </p>
+
+      {best && (
+        <ApplyKeyModal
+          open={applyOpen}
+          onClose={() => setApplyOpen(false)}
+          root={NOTE_NAMES[best.root]}
+          minor={best.minor}
+        />
+      )}
     </div>
   )
 }
